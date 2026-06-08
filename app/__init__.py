@@ -35,7 +35,7 @@ def show_welcome():
 def show_all_creatures():
     with connect_db() as db:
         sql = """
-            SELECT id, species, name
+            SELECT id, species, name, image_file
             FROM creatures
         """
         params = ()
@@ -43,6 +43,48 @@ def show_all_creatures():
 
         return render_template("pages/creature_list.jinja", creatures=creatures)
 
+#-----------------------------------------------------------
+# Help page - Show some help
+#-----------------------------------------------------------
+@app.get("/creature/new")
+def show_creature_form():
+
+    return render_template("pages/creature_form.jinja")
+
+#-----------------------------------------------------------
+# p
+#-----------------------------------------------------------
+@app.post("/creature")
+def process_creature_form ():
+ # Get the normal text fields from the form
+    name = request.form.get('name', 'species', '').strip()
+    name = html.escape(name)
+
+    # Get the file selected via the form
+    image = request.files.get('logo', None)
+    if not image or image.filename == '':
+        flash("There was a problem uploading the image", "error")
+        return redirect("/")
+
+    # Sanitise filename and make it unique
+    filename = secure_filename(image.filename)
+    random_prefix = uuid.uuid4().hex[:12]
+    unique_filename = f"{random_prefix}_{filename}"
+
+    # Get the path of the upload folder
+    filepath = os.path.join(UPLOAD_FOLDER, unique_filename)
+
+    # Save file to disk
+    image.save(filepath)
+
+    # Add the form data and the upload filename to the DB
+    with connect_db() as db:
+        sql = "INSERT INTO creatures (name, species, image_file) VALUES (?, ?, ?)"
+        params = (name, unique_filename)
+        db.execute(sql, params)
+
+        flash(f"Club '{name}' added", "success")
+        return redirect("/")
 
 #-----------------------------------------------------------
 # Help page - Show some help
